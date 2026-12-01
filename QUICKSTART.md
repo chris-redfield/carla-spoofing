@@ -13,6 +13,32 @@ of the project is assumed.
 
 ---
 
+## What's new — the control panel
+
+You can now configure and run everything from **a window** instead of typing
+`make` commands for each scenario:
+
+```bash
+sudo apt install -y python3-tk     # once: Tk for your system Python
+make panel
+```
+
+- **One tab per scenario** (Do-Not-Pass, Left Turn, VRU Crossing, Spoof): choose
+  *mock* or *carla*, the run (`honest` / `spoofed` / `both`) and the parameters,
+  press **▶ Run**, and read the verdict in the window.
+- **A Setup tab** that checks your installation (✔ / ⚠ / ✖ per item, plus
+  functional tests) and installs what is missing: download CarlaAir, extract it,
+  build the Docker image, the NVIDIA toolkit.
+- **Seven languages**, English by default: Português, Español, 中文, Deutsch,
+  Français and हिन्दी, switchable on the fly.
+- **Resizable sections**: drag the dividers between the tabs, the latest result
+  and the console; the layout and window size are remembered.
+
+The terminal workflow below still works exactly as before. Full guide:
+[The control panel](#the-control-panel-optional-window).
+
+---
+
 ## 0. Prerequisites (install these first)
 
 You need a **Linux machine (Ubuntu 22.04 recommended) with an NVIDIA GPU**
@@ -34,6 +60,10 @@ nvidia-smi        # should print your GPU. If not, install the driver first.
 
 You do **not** need to install Python, CARLA, or Unreal Engine — they live inside
 the container / the downloaded binary.
+
+The optional control panel (see [What's new](#whats-new--the-control-panel)) runs
+on the host and needs Tk for your system Python: `sudo apt install -y python3-tk`.
+Its **Setup** tab can also install most of the rest for you.
 
 **Check everything at once:**
 ```bash
@@ -241,6 +271,110 @@ Open `out/messages.csv` in any spreadsheet to see the attack.
 
 ---
 
+## The control panel (optional window)
+
+```bash
+sudo apt install -y python3-tk     # once
+make panel
+```
+`make panel` runs on the host with your system `python3`. The scenarios and the
+simulator still run in Docker, exactly as with `make`, so everything below
+produces the same results as steps 3–7.
+
+### A tour of the window
+
+| Where | What it does |
+|---|---|
+| Top strip | Simulator status on the left; **Reset layout** and the **Language** picker on the right |
+| Simulator bar | Pick the **Map**, tick **No window** (headless) and/or **Background traffic**, then **Start** / **Stop**. **Logs** follows the simulator logs; **System** runs `make doctor` |
+| Scenario tabs | Do-Not-Pass, Left Turn, VRU Crossing and Spoof (multi-vehicle): the scenarios of steps 4–7 |
+| **Setup** tab | Checks the installation and installs what is missing (see below) |
+| Latest result | The verdict read from the scenario's `comparison.json`, in red when the attack caused a collision or an unsafe manoeuvre |
+| Console | The output of whatever you run, with **Cancel run** and **Clear** |
+
+### Run a scenario
+
+1. Open a scenario tab.
+2. **Mode**: *mock* runs the closed loop with no simulator and no GPU (a good
+   first look). *carla* needs the simulator running (**Start** in the top bar, or
+   `make up`). Fields that only apply to the simulator (drone position, how long
+   the scene is held...) are greyed out in mock mode.
+3. **Run**: `both` runs the honest baseline and the attack, which is the
+   comparison; `honest` and `spoofed` run just one of them.
+4. Change parameters if you like. **Restore defaults** resets them. The exact
+   command is shown under the form and lists only what you changed.
+5. Press **▶ Run**. The output streams into the console and, when it ends, the
+   latest result updates. **Open results folder** opens `out/<scenario>/`.
+
+Good to know:
+- **Left Turn** needs the simulator on Town10HD. If the panel started the
+  simulator on another map it refuses to run and tells you to restart it on the
+  right one. **Survey (reads geometry only)** prints the crossroads geometry and
+  changes nothing (carla mode only).
+- If the simulator was not started from the panel, it asks you to confirm before
+  a carla-mode run.
+- Mock and carla runs write to the same `out/<scenario>/` folder, so a new run
+  **overwrites** the previous result. Copy the folder first if you want to keep it.
+- Closing the window asks before it cancels a run or stops the simulator.
+
+### The Setup tab: check and install
+
+The tab lists git, make, wget/unzip/curl, Docker, Docker Compose, the NVIDIA
+driver and Container Toolkit, free disk space, the graphical display, the CarlaAir
+download and extraction, and the Docker image. Each row is **✔** ok, **⚠** pending
+or warning, or **✖** needs a manual fix, with a hint of what to do. Select a row to
+read its full text under the list.
+
+- **Check now** repeats the check.
+- **Full check (functional tests)** also runs the GPU inside the container,
+  `carla`/`airsim` importable in the image, a mock scenario end to end, and (if the
+  simulator is running) the simulator answering on port 2000.
+- The **Install** buttons run the same steps as `make toolkit` and `make setup`
+  and its parts. *Download* shows a progress bar; *Extract* and *Build* stream into
+  the console. **Install all pending** chains download → extract → build, skips
+  what is already done and stops at the first failure.
+- Steps that need `sudo` (system tools, NVIDIA Container Toolkit) open a terminal
+  window for your password, and the check runs again when it closes.
+- The NVIDIA driver and Docker Engine themselves are not installed by the panel;
+  their rows tell you the command.
+- If something blocks the setup, the panel opens on this tab at startup.
+
+### Language
+
+English is the default. Pick **Português, Español, 中文 (普通话), Deutsch, Français**
+or **हिन्दी** in the picker at the top right; every label changes at once, with no
+restart. On the first run the system locale decides (unsupported locales fall back
+to English), and afterwards your choice is remembered. The output of the simulator
+and of the scenarios (console text, CSVs) is not translated.
+
+To add a language, copy `src/carla_spoofing/gui/locales/en.py` to `<code>.py`,
+translate the values, and add the code to `ORDER` in `src/carla_spoofing/gui/i18n.py`.
+
+### Resize the sections
+
+The area below the simulator bar has three sections: the tabs, the latest result
+and the console. **Drag a divider** to give one section more room and the
+neighbouring one less. When you resize the window the sections keep their
+proportions, and long texts re-wrap to the new width. The proportions and the
+window size are remembered between sessions; **Reset layout** goes back to the
+defaults.
+
+### Panel troubleshooting
+
+- `No module named 'tkinter'`: `sudo apt install -y python3-tk`.
+- "No graphical environment available": the panel needs a desktop session
+  (a display); it cannot open over a plain SSH connection without X forwarding.
+- Chinese or Hindi text shows as boxes: install fonts for the script, e.g.
+  `sudo apt install -y fonts-noto-cjk fonts-noto-core`.
+- The panel opens on the **Setup** tab: something is missing or needs a fix; read
+  the ⚠ / ✖ rows.
+- To forget the saved language, window size and layout, delete
+  `~/.config/carla-spoofing/panel.json`.
+- The panel is Linux-only for now (it relies on Docker with the NVIDIA toolkit and
+  an X11 display), like the rest of the project.
+
+---
+
 ## 8. Stop
 
 ```bash
@@ -265,6 +399,7 @@ make vru-warning       # drone-as-fake-RSU crossing scenario (RUN=honest|spoofed
 make vru-warning-mock  # the same, with no simulator at all
 make spoof     # multi-vehicle attack on the live sim: default 60 s @ 1 Hz/vehicle
                # (ATTACK=fake_object|remove_object|camera, RATE=, DURATION=)
+make panel     # control panel window: run scenarios, check/install, 7 languages (needs python3-tk)
 make test      # unit tests (no sim, no GPU)
 make logs      # tail the simulator logs
 make down      # stop the simulator
@@ -277,3 +412,5 @@ make help      # list all targets
 - Window doesn't appear: ensure you're at a graphical (X11) session; `make up`
   runs `xhost +local:` for you. On a headless box use `make headless`.
 - `docker: permission denied`: you're not in the `docker` group (see step 0).
+- Problems with the control panel window: see *Panel troubleshooting* in
+  [The control panel](#the-control-panel-optional-window).
