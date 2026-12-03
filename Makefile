@@ -21,7 +21,7 @@ DRONE_BACK ?= -2.5
 
 .PHONY: help doctor toolkit setup download extract build up gui headless \
         spoof do-not-pass do-not-pass-mock left-turn left-turn-survey \
-        left-turn-mock vru-warning vru-warning-mock test down logs clean
+        left-turn-mock vru-warning vru-warning-mock panel test down logs clean
 
 help:            ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -102,6 +102,9 @@ vru-warning-mock: ## Same scenario with no simulator at all (kinematic mock)
 	  python -m carla_spoofing.scenarios.intersection_vru_spoofing \
 	  --mode mock --run $(RUN) \
 	  --out /workspace/out/vru_warning
+
+panel:           ## Open the launcher window (configure + run scenarios, needs python3-tk)
+	PYTHONPATH=src python3 -m carla_spoofing.gui
 
 test:            ## Run the unit tests (no sim, no GPU)
 	PYTHONPATH=src python -m pytest tests/ -q

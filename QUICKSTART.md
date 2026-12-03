@@ -13,6 +13,35 @@ of the project is assumed.
 
 ---
 
+## What's new — the control panel
+
+You can now configure and run everything from **a window** instead of typing
+`make` commands for each scenario:
+
+```bash
+sudo apt install -y python3-tk     # once: Tk for your system Python
+make panel
+```
+
+![The control panel: Tests tab with the Do-Not-Pass scenario and its latest result](docs/img/panel_tests.png)
+
+- **Two tabs:** **Tests** to configure and run, **Setup** to check and install.
+  In **Tests**, a drop-down picks the scenario (Do-Not-Pass, Left Turn, VRU
+  Crossing, Spoof): choose *mock* or *carla*, the run (`honest` / `spoofed` /
+  `both`) and the parameters, press **▶ Run**, and read the verdict in the window.
+- **A Setup tab** that checks your installation (✔ / ⚠ / ✖ per item, plus
+  functional tests) and installs what is missing: download CarlaAir, extract it,
+  build the Docker image, the NVIDIA toolkit.
+- **Seven languages**, English by default: Português, Español, 中文, Deutsch,
+  Français and हिन्दी, switchable on the fly.
+- **Resizable sections**: drag the dividers between the Tests/Setup area, the
+  latest result and the console; the layout and window size are remembered.
+
+The terminal workflow below still works exactly as before. Full guide:
+[The control panel](#the-control-panel-optional-window).
+
+---
+
 ## 0. Prerequisites (install these first)
 
 You need a **Linux machine (Ubuntu 22.04 recommended) with an NVIDIA GPU**
@@ -34,6 +63,10 @@ nvidia-smi        # should print your GPU. If not, install the driver first.
 
 You do **not** need to install Python, CARLA, or Unreal Engine — they live inside
 the container / the downloaded binary.
+
+The optional control panel (see [What's new](#whats-new--the-control-panel)) runs
+on the host and needs Tk for your system Python: `sudo apt install -y python3-tk`.
+Its **Setup** tab can also install most of the rest for you.
 
 **Check everything at once:**
 ```bash
@@ -241,6 +274,226 @@ Open `out/messages.csv` in any spreadsheet to see the attack.
 
 ---
 
+## The control panel (optional window)
+
+```bash
+sudo apt install -y python3-tk     # once
+make panel
+```
+`make panel` runs on the host with your system `python3`. The scenarios and the
+simulator still run in Docker, exactly as with `make`, so everything below
+produces the same results as steps 3–7.
+
+### A tour of the window
+
+![The control panel, Tests tab](docs/img/panel_tests.png)
+
+| Where | What it does |
+|---|---|
+| Top strip | Simulator status on the left; **Reset layout** and the **Language** picker on the right |
+| **Tests** / **Setup** tabs | **Tests** is where you run scenarios; **Setup** checks and installs (see below) |
+| Simulator bar (inside **Tests**) | Pick the **Map**, tick **No window** (headless) and/or **Background traffic**, then **Start** / **Stop**. **Logs** follows the simulator logs; **System** runs `make doctor` |
+| Scenario drop-down (inside **Tests**) | Do-Not-Pass, Left Turn, VRU Crossing and Spoof (multi-vehicle): the scenarios of steps 4–7. Works like the Map drop-down |
+| Latest result | The verdict read from the scenario's `comparison.json`, in red when the attack caused a collision or an unsafe manoeuvre |
+| Console | The output of whatever you run, with **Cancel run** and **Clear** |
+
+### Run a scenario
+
+1. Open the **Tests** tab and pick the scenario in the drop-down.
+2. **Mode**: *mock* runs the closed loop with no simulator and no GPU (a good
+   first look). *carla* needs the simulator running (**Start** in the top bar, or
+   `make up`). Fields that only apply to the simulator (drone position, how long
+   the scene is held...) are greyed out in mock mode.
+3. **Run**: `both` runs the honest baseline and the attack, which is the
+   comparison; `honest` and `spoofed` run just one of them.
+4. Change parameters if you like. **Restore defaults** resets them. The exact
+   command is shown under the form and lists only what you changed.
+5. Press **▶ Run**. The output streams into the console and, when it ends, the
+   latest result updates. **Open results folder** opens `out/<scenario>/`.
+
+Good to know:
+- **Left Turn** needs the simulator on Town10HD. If the panel started the
+  simulator on another map it refuses to run and tells you to restart it on the
+  right one. **Survey (reads geometry only)** prints the crossroads geometry and
+  changes nothing (carla mode only).
+- If the simulator was not started from the panel, it asks you to confirm before
+  a carla-mode run.
+- Mock and carla runs write to the same `out/<scenario>/` folder, so a new run
+  **overwrites** the previous result. Copy the folder first if you want to keep it.
+- Closing the window asks before it cancels a run or stops the simulator.
+
+### Every control explained
+
+Each parameter below maps to a command-line flag of the same scenario, so the
+panel and `make` agree. The value shown is the panel's default; the exact
+command, with only what you changed, is displayed under the form. Distances are
+in metres, speeds in km/h.
+
+#### Simulator bar
+
+| Control | What it does |
+|---|---|
+| **Map** | Map the simulator loads: `Town01` (Do-Not-Pass, VRU Crossing) or `Town10HD` (Left Turn needs it). Same as `MAP=... make up` |
+| **No window** | Start the simulator without a graphical window (`make headless`), for servers |
+| **Background traffic** | Spawns the ~10 ambient vehicles and pedestrians. Scenarios clear them by default so they do not disturb the scene |
+| **Start** / **Stop** | Start the simulator container (`make up`) / stop it (`make down`). Loading takes a few minutes |
+| **Logs** | Follows the simulator logs (`make logs`) in the console |
+| **System** | Runs `make doctor` and prints the host check in the console |
+
+#### Controls common to every scenario
+
+| Control | What it does |
+|---|---|
+| **Mode** | `mock`: kinematic closed loop with no simulator and no GPU, a quick first look. `carla`: runs in the live simulator, which must be started first |
+| **Run** | `honest`: only the baseline, no attack. `spoofed`: only the attack. `both`: the two runs one after the other, which is the comparison that produces the verdict |
+| **▶ Run** | Builds the command shown below and runs it; the output streams into the console |
+| **Restore defaults** | Puts every parameter back to its default |
+| **Open results folder** | Opens `out/<scenario>/` in your file manager |
+
+#### Do-Not-Pass (Town01)
+
+Positions are measured along the road from the RSU anchor, the point the fake
+RSU claims to stand at.
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Ego: starting distance (m) | `--ego-back` | 55 | How far behind the anchor the ego (the victim) starts |
+| Slow lead ahead (m) | `--lead-ahead` | 30 | Where the slow car, the one the ego wants to overtake, starts |
+| Oncoming car ahead (m) | `--oncoming-ahead` | 110 | Where the oncoming car, the one the attack erases, starts |
+| Lead speed (km/h) | `--lead-speed` | 18 | Speed of the slow car the ego is stuck behind |
+| Oncoming speed (km/h) | `--oncoming-speed` | 35 | Speed of the oncoming car |
+| Drone: behind the ego (m) | `--drone-back` | -2.5 | *carla only.* Where the drone hovers, measured behind the ego's start. Negative is in front of it; larger pulls the camera back from the scene |
+| Max duration (simulated s) | `--duration` | 60 | Upper limit on how long one run simulates. A separate hard wall-clock budget stops a wedged simulator |
+| CPM rate (Hz) | `--rate` | 1 | How often each station broadcasts its collective-perception message (CPM). ETSI allows 1 to 10 Hz |
+| Hold scene after crash (s) | `--crash-hold` | 3 | Simulated seconds that keep running after a collision, so the crash is visible instead of the last frame |
+| Hold scene at the end (real s) | `--linger` | 7 | *carla only.* Real seconds the finished scene stays on screen before the vehicles are cleared (0 = at once) |
+| Do not place the drone | `--no-fly-drone` | off | *carla only.* Leave the drone wherever it is instead of moving it to the roadside fake-RSU pose |
+| Keep existing vehicles | `--keep-vehicles` | off | *carla only.* Do not clear the vehicles already in the world. Off by default because ambient traffic disturbs the scene |
+
+#### Left Turn (Town10HD)
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Ego: starting distance (m) | `--ego-back` | 80 | How far back along its approach arm the ego starts. Large on purpose: the ego drives up to the junction, it is never spawned next to it |
+| Stop line (m before the junction) | `--stop-line` | 6 | Where the ego waits to turn, measured back from the junction |
+| Crossing speed (km/h) | `--crossing-speed` | 35 | Speed of the crossing vehicle on the cross street, the one the attack erases. Its start distance is derived so it reaches the junction just after the ego |
+| Drone: back (m) | `--drone-back` | 28 | *carla only.* How far back down the ego's approach the drone hovers. Right on the junction is unusable as a camera |
+| Drone: side (m) | `--drone-side` | 6 | *carla only.* Offset of the drone to the right of the approach |
+| Drone: height (m) | `--drone-height` | 20 | *carla only.* Hover altitude |
+| Max duration (simulated s) | `--duration` | 60 | As above |
+| CPM rate (Hz) | `--rate` | 1 | As above |
+| Hold scene after crash (s) | `--crash-hold` | 3 | As above |
+| Hold scene at the end (real s) | `--linger` | 4 | *carla only.* Shorter than Do-Not-Pass, because this scene ends with the cars stopped in the junction and reads quickly |
+| Live traffic light | `--live-lights` | off | *carla only.* Let Town10's light cycle run. By default the junction is frozen green so a red phase cannot stop the crossing car for reasons unrelated to the attack |
+| Allow map reload | `--allow-map-reload` | off | *carla only.* Let the scenario reload the map if the simulator is on the wrong one. Unreliable in this build and restarts the simulator, so the default is to stop and tell you how to start it correctly |
+| Do not place the drone / Keep existing vehicles | `--no-fly-drone` / `--keep-vehicles` | off | As in Do-Not-Pass |
+| **Survey (reads geometry only)** button | `--survey` | n/a | *carla only.* Prints the real junction geometry (spawn points, the junction each car reaches, which exit is the left turn) and changes nothing. Run it first when something looks wrong |
+
+#### VRU Crossing (Town01)
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Ego: starting distance (m) | `--ego-back` | 45 | How far behind the crossing point the ego starts |
+| Ego speed (km/h) | `--ego-speed` | 30 | The ego's cruise speed toward the crossing |
+| Pedestrian speed (km/h) | `--pedestrian-speed` | 4.5 | Walking speed of the pedestrian the attack erases |
+| Cyclist speed (km/h) | `--cyclist-speed` | 14 | Speed of the cyclist the attack erases |
+| Drone: before the crossing (m) | `--drone-back` | 10 | *carla only.* Hover spot, metres before the crossing along the ego's approach |
+| Drone: height (m) | `--drone-height` | 10 | *carla only.* Hover altitude |
+| Max duration (simulated s) | `--duration` | 30 | As above, with a shorter default |
+| CPM rate (Hz) | `--rate` | 1 | As above |
+| Hold scene after crash (s) | `--crash-hold` | 3 | As above |
+| Hold scene at the end (real s) | `--linger` | 7 | *carla only.* As in Do-Not-Pass |
+| Do not place the drone / Keep existing vehicles | `--no-fly-drone` / `--keep-vehicles` | off | As in Do-Not-Pass |
+
+#### Spoof, multi-vehicle
+
+No honest/spoofed choice here: every vehicle broadcasts, one of them is the
+attacker, and the results go to `out/` (see step 7).
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Attack | `--attack` | `fake_object` | `fake_object`: inject a phantom object into the attacker's message. `remove_object`: erase a real one. `camera`: composite a fake vehicle into a shared camera image (mock mode). `none`: nobody attacks, a clean reference |
+| Duration (s) | `--duration` | 60 | How long the run lasts, in wall-clock seconds |
+| Rate per vehicle (Hz) | `--rate` | 1 | Messages each vehicle sends per second. With ~10 vehicles over 60 s that is ~600 messages |
+| Fake object: x (m) | `--fake-x` | 15 | Where the phantom is placed, in world coordinates. In the mock world the attacker starts at the origin and drives toward +x, so 15 is a car 15 m ahead of it |
+| Fake object: y (m) | `--fake-y` | 0 | Sideways position of the phantom (same frame as x) |
+| Fake object: class | `--fake-class` | `car` | What the phantom claims to be: `car`, `truck`, `pedestrian`, `bicycle` or `unknown` |
+| Remove object: x (m) | `--remove-x` | empty | With `remove_object`: the message's object nearest to this point is the one erased |
+| Remove object: y (m) | `--remove-y` | 0 | Sideways coordinate of that point |
+| Max vehicles (0 = all) | `--max-senders` | 0 | *carla only.* Cap on how many vehicles broadcast. 0 means every vehicle; the attacker is always included |
+
+With `remove_object`, leave **Remove object: x** empty and nothing matches, so
+nothing is erased: set it to the position of the object you want gone.
+
+#### Latest result
+
+The panel reads `comparison.json` of the selected scenario. The headline says
+whether the attack caused an unsafe manoeuvre and a collision (`YES` in red, `NO`
+in green); the line shows the `mode / map` it was run with and when. The table
+lists every metric: `honest_*` rows are the baseline and `spoofed_*` rows the
+attack, so a `spoofed_collision` of `True` next to `honest_collision` of `False`
+is the attack's effect.
+
+### The Setup tab: check and install
+
+![The Setup tab](docs/img/panel_setup.png)
+
+The tab lists git, make, wget/unzip/curl, Docker, Docker Compose, the NVIDIA
+driver and Container Toolkit, free disk space, the graphical display, the CarlaAir
+download and extraction, and the Docker image. Each row is **✔** ok, **⚠** pending
+or warning, or **✖** needs a manual fix, with a hint of what to do. Select a row to
+read its full text under the list.
+
+- **Check now** repeats the check.
+- **Full check (functional tests)** also runs the GPU inside the container,
+  `carla`/`airsim` importable in the image, a mock scenario end to end, and (if the
+  simulator is running) the simulator answering on port 2000.
+- The **Install** buttons run the same steps as `make toolkit` and `make setup`
+  and its parts. *Download* shows a progress bar; *Extract* and *Build* stream into
+  the console. **Install all pending** chains download → extract → build, skips
+  what is already done and stops at the first failure.
+- Steps that need `sudo` (system tools, NVIDIA Container Toolkit) open a terminal
+  window for your password, and the check runs again when it closes.
+- The NVIDIA driver and Docker Engine themselves are not installed by the panel;
+  their rows tell you the command.
+- If something blocks the setup, the panel opens on this tab at startup.
+
+### Language
+
+English is the default. Pick **Português, Español, 中文 (普通话), Deutsch, Français**
+or **हिन्दी** in the picker at the top right; every label changes at once, with no
+restart. On the first run the system locale decides (unsupported locales fall back
+to English), and afterwards your choice is remembered. The output of the simulator
+and of the scenarios (console text, CSVs) is not translated.
+
+To add a language, copy `src/carla_spoofing/gui/locales/en.py` to `<code>.py`,
+translate the values, and add the code to `ORDER` in `src/carla_spoofing/gui/i18n.py`.
+
+### Resize the sections
+
+The window has three sections: the Tests/Setup area, the latest result and the
+console. **Drag a divider** to give one section more room and the
+neighbouring one less. When you resize the window the sections keep their
+proportions, and long texts re-wrap to the new width. The proportions and the
+window size are remembered between sessions; **Reset layout** goes back to the
+defaults.
+
+### Panel troubleshooting
+
+- `No module named 'tkinter'`: `sudo apt install -y python3-tk`.
+- "No graphical environment available": the panel needs a desktop session
+  (a display); it cannot open over a plain SSH connection without X forwarding.
+- Chinese or Hindi text shows as boxes: install fonts for the script, e.g.
+  `sudo apt install -y fonts-noto-cjk fonts-noto-core`.
+- The panel opens on the **Setup** tab: something is missing or needs a fix; read
+  the ⚠ / ✖ rows.
+- To forget the saved language, window size and layout, delete
+  `~/.config/carla-spoofing/panel.json`.
+- The panel is Linux-only for now (it relies on Docker with the NVIDIA toolkit and
+  an X11 display), like the rest of the project.
+
+---
+
 ## 8. Stop
 
 ```bash
@@ -265,6 +518,7 @@ make vru-warning       # drone-as-fake-RSU crossing scenario (RUN=honest|spoofed
 make vru-warning-mock  # the same, with no simulator at all
 make spoof     # multi-vehicle attack on the live sim: default 60 s @ 1 Hz/vehicle
                # (ATTACK=fake_object|remove_object|camera, RATE=, DURATION=)
+make panel     # control panel window: run scenarios, check/install, 7 languages (needs python3-tk)
 make test      # unit tests (no sim, no GPU)
 make logs      # tail the simulator logs
 make down      # stop the simulator
@@ -277,3 +531,5 @@ make help      # list all targets
 - Window doesn't appear: ensure you're at a graphical (X11) session; `make up`
   runs `xhost +local:` for you. On a headless box use `make headless`.
 - `docker: permission denied`: you're not in the `docker` group (see step 0).
+- Problems with the control panel window: see *Panel troubleshooting* in
+  [The control panel](#the-control-panel-optional-window).

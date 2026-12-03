@@ -20,6 +20,7 @@ dev = ["pytest>=7"]
 carla-spoof = "carla_spoofing.scenarios.run_scenario:main"
 carla-do-not-pass = "carla_spoofing.scenarios.do_not_pass_spoofing:main"
 carla-vru-warning = "carla_spoofing.scenarios.intersection_vru_spoofing:main"
+carla-panel = "carla_spoofing.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
