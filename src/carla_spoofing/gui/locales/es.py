@@ -114,6 +114,7 @@ STRINGS = {
     "p.remove_y": "Eliminar objeto: y (m)",
     "p.max_senders": "Máx. de vehículos (0 = todos)",
 
+    "tab.tests": "Pruebas",
     "tab.setup": "Instalación",
 
     "setup.btn_all": "Instalar lo pendiente (descargar → extraer → construir)",

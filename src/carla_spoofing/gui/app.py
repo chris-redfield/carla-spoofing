@@ -21,6 +21,7 @@ from . import commands as C
 from . import i18n, layout, settings
 from .i18n import tr
 from .runner import Runner
+from .selector import PageSelector
 from .setup_tab import SetupTab
 
 POLL_MS = 100
@@ -172,22 +173,27 @@ class App:
         self._bindings: List[Tuple[tk.Widget, str, str]] = []
         self._sim_state: Tuple = ("stopped",)
 
-        self._build_sim_bar()
+        self._build_strip()
         self.paned = tk.PanedWindow(root, orient="vertical", sashwidth=9,
                                     sashrelief="ridge", sashcursor="sb_v_double_arrow",
                                     opaqueresize=True, bd=0, showhandle=False)
         self.paned.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self.notebook = ttk.Notebook(self.paned)
+        self.tests_page = ttk.Frame(self.notebook)
+        self.notebook.add(self.tests_page)
+        self._build_sim_bar(self.tests_page)
+        self.pages = PageSelector(self.tests_page)
+        self.pages.pack(fill="both", expand=True)
         for sc in C.SCENARIOS:
-            tab = ScenarioTab(self.notebook, self, sc)
+            tab = ScenarioTab(self.pages.body, self, sc)
             self.tabs[sc.key] = tab
-            self.notebook.add(tab)
+            self.pages.add(tab)
         self.setup = SetupTab(self.notebook, self, autocheck)
         self.notebook.add(self.setup)
-        self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self.show_verdict())
 
         self._build_results()
         self._build_console()
+        self.pages.on_change = self.show_verdict
         for pane in (self.notebook, self.results_box, self.console_box):
             self.paned.add(pane, minsize=layout.MIN_PANE_PX, stretch="always")
         self._init_layout()
@@ -247,7 +253,8 @@ class App:
         for widget, option, key in self._bindings:
             widget.configure(**{option: tr(key)})
         for i, sc in enumerate(C.SCENARIOS):
-            self.notebook.tab(i, text=tr(sc.title_key))
+            self.pages.set_label(i, tr(sc.title_key))
+        self.notebook.tab(self.tests_page, text=tr("tab.tests"))
         self.notebook.tab(self.setup, text=tr("tab.setup"))
         self.setup.refresh_language()
         self.tree.heading("k", text=tr("result.col_metric"))
@@ -272,7 +279,7 @@ class App:
         else:
             self.status.set(tr("sim.status.stopped"))
 
-    def _build_sim_bar(self) -> None:
+    def _build_strip(self) -> None:
         strip = ttk.Frame(self.root)
         strip.pack(fill="x", padx=8, pady=(6, 0))
         self.lang_var = tk.StringVar(value=i18n.LANGUAGES[i18n.get_language()])
@@ -288,8 +295,9 @@ class App:
         self.tx(ttk.Label(strip, foreground="#777"), "layout.hint").pack(
             side="left", padx=(16, 0))
 
-        bar = self.tx(ttk.LabelFrame(self.root, padding=6), "sim.frame")
-        bar.pack(fill="x", padx=8, pady=(4, 8))
+    def _build_sim_bar(self, parent) -> None:
+        bar = self.tx(ttk.LabelFrame(parent, padding=6), "sim.frame")
+        bar.pack(fill="x", pady=(4, 4))
         self.tx(ttk.Label(bar), "sim.map").pack(side="left")
         self.map_var = tk.StringVar(value="Town01")
         ttk.Combobox(bar, textvariable=self.map_var, values=C.MAPS, state="readonly",
@@ -464,10 +472,7 @@ class App:
 
     def show_verdict(self, sc: C.Scenario = None) -> None:
         if sc is None:
-            index = self.notebook.index("current")
-            if index >= len(C.SCENARIOS):       # the Setup tab has no verdict
-                return
-            sc = C.SCENARIOS[index]
+            sc = C.SCENARIOS[self.pages.index("current")]
         v = C.load_verdict(sc.out_dir)
         self.tree.delete(*self.tree.get_children())
         if not v.ok:

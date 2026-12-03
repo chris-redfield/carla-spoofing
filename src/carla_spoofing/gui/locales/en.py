@@ -122,6 +122,7 @@ STRINGS = {
     "p.remove_y": "Remove object: y (m)",
     "p.max_senders": "Max vehicles (0 = all)",
 
+    "tab.tests": "Tests",
     "tab.setup": "Setup",
 
     "setup.btn_all": "Install all pending (download → extract → build)",

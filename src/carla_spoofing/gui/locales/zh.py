@@ -114,6 +114,7 @@ STRINGS = {
     "p.remove_y": "移除物体：y (m)",
     "p.max_senders": "最大车辆数（0 = 全部）",
 
+    "tab.tests": "测试",
     "tab.setup": "安装",
 
     "setup.btn_all": "安装所有待办项（下载 → 解压 → 构建）",

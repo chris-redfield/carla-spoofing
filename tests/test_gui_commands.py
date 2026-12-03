@@ -168,7 +168,7 @@ def test_window_builds_previews_and_switches_language(tmp_path, monkeypatch):
         for tab in app.tabs.values():
             tab.mode.set("carla")
             assert not tab.preview.get().startswith("⚠")
-        assert app.notebook.tab(3, "text") == "Spoof (multi-veículo)"
+        assert app.pages.label(3) == "Spoof (multi-veículo)"
         assert app.up_btn.cget("text") == "Iniciar"
         tab = app.tabs["do_not_pass"]
         tab.vars["lead_speed"].set("rápido")
@@ -177,7 +177,7 @@ def test_window_builds_previews_and_switches_language(tmp_path, monkeypatch):
         app.lang_var.set("English")
         app.on_language_picked()
         assert i18n.get_language() == "en"
-        assert app.notebook.tab(3, "text") == "Spoof (multi-vehicle)"
+        assert app.pages.label(3) == "Spoof (multi-vehicle)"
         assert app.up_btn.cget("text") == "Start"
         assert app.status.get() == "Simulator: stopped"
         assert "must be a number" in tab.preview.get()
@@ -193,7 +193,7 @@ def test_window_builds_previews_and_switches_language(tmp_path, monkeypatch):
             app.on_language_picked()
             assert i18n.get_language() == code
             assert app.up_btn.cget("text") == i18n.TEXTS[code]["sim.start"]
-            assert app.notebook.tab(0, "text") == i18n.TEXTS[code]["sc.do_not_pass.title"]
+            assert app.pages.label(0) == i18n.TEXTS[code]["sc.do_not_pass.title"]
             assert not any(t.preview.get().startswith("⚠") for t in app.tabs.values() if t is not tab)
         root.update()
     finally:

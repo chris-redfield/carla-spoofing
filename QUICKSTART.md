@@ -23,16 +23,19 @@ sudo apt install -y python3-tk     # once: Tk for your system Python
 make panel
 ```
 
-- **One tab per scenario** (Do-Not-Pass, Left Turn, VRU Crossing, Spoof): choose
-  *mock* or *carla*, the run (`honest` / `spoofed` / `both`) and the parameters,
-  press **▶ Run**, and read the verdict in the window.
+![The control panel: Tests tab with the Do-Not-Pass scenario and its latest result](docs/img/panel_tests.png)
+
+- **Two tabs:** **Tests** to configure and run, **Setup** to check and install.
+  In **Tests**, a drop-down picks the scenario (Do-Not-Pass, Left Turn, VRU
+  Crossing, Spoof): choose *mock* or *carla*, the run (`honest` / `spoofed` /
+  `both`) and the parameters, press **▶ Run**, and read the verdict in the window.
 - **A Setup tab** that checks your installation (✔ / ⚠ / ✖ per item, plus
   functional tests) and installs what is missing: download CarlaAir, extract it,
   build the Docker image, the NVIDIA toolkit.
 - **Seven languages**, English by default: Português, Español, 中文, Deutsch,
   Français and हिन्दी, switchable on the fly.
-- **Resizable sections**: drag the dividers between the tabs, the latest result
-  and the console; the layout and window size are remembered.
+- **Resizable sections**: drag the dividers between the Tests/Setup area, the
+  latest result and the console; the layout and window size are remembered.
 
 The terminal workflow below still works exactly as before. Full guide:
 [The control panel](#the-control-panel-optional-window).
@@ -283,18 +286,20 @@ produces the same results as steps 3–7.
 
 ### A tour of the window
 
+![The control panel, Tests tab](docs/img/panel_tests.png)
+
 | Where | What it does |
 |---|---|
 | Top strip | Simulator status on the left; **Reset layout** and the **Language** picker on the right |
-| Simulator bar | Pick the **Map**, tick **No window** (headless) and/or **Background traffic**, then **Start** / **Stop**. **Logs** follows the simulator logs; **System** runs `make doctor` |
-| Scenario tabs | Do-Not-Pass, Left Turn, VRU Crossing and Spoof (multi-vehicle): the scenarios of steps 4–7 |
-| **Setup** tab | Checks the installation and installs what is missing (see below) |
+| **Tests** / **Setup** tabs | **Tests** is where you run scenarios; **Setup** checks and installs (see below) |
+| Simulator bar (inside **Tests**) | Pick the **Map**, tick **No window** (headless) and/or **Background traffic**, then **Start** / **Stop**. **Logs** follows the simulator logs; **System** runs `make doctor` |
+| Scenario drop-down (inside **Tests**) | Do-Not-Pass, Left Turn, VRU Crossing and Spoof (multi-vehicle): the scenarios of steps 4–7. Works like the Map drop-down |
 | Latest result | The verdict read from the scenario's `comparison.json`, in red when the attack caused a collision or an unsafe manoeuvre |
 | Console | The output of whatever you run, with **Cancel run** and **Clear** |
 
 ### Run a scenario
 
-1. Open a scenario tab.
+1. Open the **Tests** tab and pick the scenario in the drop-down.
 2. **Mode**: *mock* runs the closed loop with no simulator and no GPU (a good
    first look). *carla* needs the simulator running (**Start** in the top bar, or
    `make up`). Fields that only apply to the simulator (drone position, how long
@@ -317,7 +322,121 @@ Good to know:
   **overwrites** the previous result. Copy the folder first if you want to keep it.
 - Closing the window asks before it cancels a run or stops the simulator.
 
+### Every control explained
+
+Each parameter below maps to a command-line flag of the same scenario, so the
+panel and `make` agree. The value shown is the panel's default; the exact
+command, with only what you changed, is displayed under the form. Distances are
+in metres, speeds in km/h.
+
+#### Simulator bar
+
+| Control | What it does |
+|---|---|
+| **Map** | Map the simulator loads: `Town01` (Do-Not-Pass, VRU Crossing) or `Town10HD` (Left Turn needs it). Same as `MAP=... make up` |
+| **No window** | Start the simulator without a graphical window (`make headless`), for servers |
+| **Background traffic** | Spawns the ~10 ambient vehicles and pedestrians. Scenarios clear them by default so they do not disturb the scene |
+| **Start** / **Stop** | Start the simulator container (`make up`) / stop it (`make down`). Loading takes a few minutes |
+| **Logs** | Follows the simulator logs (`make logs`) in the console |
+| **System** | Runs `make doctor` and prints the host check in the console |
+
+#### Controls common to every scenario
+
+| Control | What it does |
+|---|---|
+| **Mode** | `mock`: kinematic closed loop with no simulator and no GPU, a quick first look. `carla`: runs in the live simulator, which must be started first |
+| **Run** | `honest`: only the baseline, no attack. `spoofed`: only the attack. `both`: the two runs one after the other, which is the comparison that produces the verdict |
+| **▶ Run** | Builds the command shown below and runs it; the output streams into the console |
+| **Restore defaults** | Puts every parameter back to its default |
+| **Open results folder** | Opens `out/<scenario>/` in your file manager |
+
+#### Do-Not-Pass (Town01)
+
+Positions are measured along the road from the RSU anchor, the point the fake
+RSU claims to stand at.
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Ego: starting distance (m) | `--ego-back` | 55 | How far behind the anchor the ego (the victim) starts |
+| Slow lead ahead (m) | `--lead-ahead` | 30 | Where the slow car, the one the ego wants to overtake, starts |
+| Oncoming car ahead (m) | `--oncoming-ahead` | 110 | Where the oncoming car, the one the attack erases, starts |
+| Lead speed (km/h) | `--lead-speed` | 18 | Speed of the slow car the ego is stuck behind |
+| Oncoming speed (km/h) | `--oncoming-speed` | 35 | Speed of the oncoming car |
+| Drone: behind the ego (m) | `--drone-back` | -2.5 | *carla only.* Where the drone hovers, measured behind the ego's start. Negative is in front of it; larger pulls the camera back from the scene |
+| Max duration (simulated s) | `--duration` | 60 | Upper limit on how long one run simulates. A separate hard wall-clock budget stops a wedged simulator |
+| CPM rate (Hz) | `--rate` | 1 | How often each station broadcasts its collective-perception message (CPM). ETSI allows 1 to 10 Hz |
+| Hold scene after crash (s) | `--crash-hold` | 3 | Simulated seconds that keep running after a collision, so the crash is visible instead of the last frame |
+| Hold scene at the end (real s) | `--linger` | 7 | *carla only.* Real seconds the finished scene stays on screen before the vehicles are cleared (0 = at once) |
+| Do not place the drone | `--no-fly-drone` | off | *carla only.* Leave the drone wherever it is instead of moving it to the roadside fake-RSU pose |
+| Keep existing vehicles | `--keep-vehicles` | off | *carla only.* Do not clear the vehicles already in the world. Off by default because ambient traffic disturbs the scene |
+
+#### Left Turn (Town10HD)
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Ego: starting distance (m) | `--ego-back` | 80 | How far back along its approach arm the ego starts. Large on purpose: the ego drives up to the junction, it is never spawned next to it |
+| Stop line (m before the junction) | `--stop-line` | 6 | Where the ego waits to turn, measured back from the junction |
+| Crossing speed (km/h) | `--crossing-speed` | 35 | Speed of the crossing vehicle on the cross street, the one the attack erases. Its start distance is derived so it reaches the junction just after the ego |
+| Drone: back (m) | `--drone-back` | 28 | *carla only.* How far back down the ego's approach the drone hovers. Right on the junction is unusable as a camera |
+| Drone: side (m) | `--drone-side` | 6 | *carla only.* Offset of the drone to the right of the approach |
+| Drone: height (m) | `--drone-height` | 20 | *carla only.* Hover altitude |
+| Max duration (simulated s) | `--duration` | 60 | As above |
+| CPM rate (Hz) | `--rate` | 1 | As above |
+| Hold scene after crash (s) | `--crash-hold` | 3 | As above |
+| Hold scene at the end (real s) | `--linger` | 4 | *carla only.* Shorter than Do-Not-Pass, because this scene ends with the cars stopped in the junction and reads quickly |
+| Live traffic light | `--live-lights` | off | *carla only.* Let Town10's light cycle run. By default the junction is frozen green so a red phase cannot stop the crossing car for reasons unrelated to the attack |
+| Allow map reload | `--allow-map-reload` | off | *carla only.* Let the scenario reload the map if the simulator is on the wrong one. Unreliable in this build and restarts the simulator, so the default is to stop and tell you how to start it correctly |
+| Do not place the drone / Keep existing vehicles | `--no-fly-drone` / `--keep-vehicles` | off | As in Do-Not-Pass |
+| **Survey (reads geometry only)** button | `--survey` | n/a | *carla only.* Prints the real junction geometry (spawn points, the junction each car reaches, which exit is the left turn) and changes nothing. Run it first when something looks wrong |
+
+#### VRU Crossing (Town01)
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Ego: starting distance (m) | `--ego-back` | 45 | How far behind the crossing point the ego starts |
+| Ego speed (km/h) | `--ego-speed` | 30 | The ego's cruise speed toward the crossing |
+| Pedestrian speed (km/h) | `--pedestrian-speed` | 4.5 | Walking speed of the pedestrian the attack erases |
+| Cyclist speed (km/h) | `--cyclist-speed` | 14 | Speed of the cyclist the attack erases |
+| Drone: before the crossing (m) | `--drone-back` | 10 | *carla only.* Hover spot, metres before the crossing along the ego's approach |
+| Drone: height (m) | `--drone-height` | 10 | *carla only.* Hover altitude |
+| Max duration (simulated s) | `--duration` | 30 | As above, with a shorter default |
+| CPM rate (Hz) | `--rate` | 1 | As above |
+| Hold scene after crash (s) | `--crash-hold` | 3 | As above |
+| Hold scene at the end (real s) | `--linger` | 7 | *carla only.* As in Do-Not-Pass |
+| Do not place the drone / Keep existing vehicles | `--no-fly-drone` / `--keep-vehicles` | off | As in Do-Not-Pass |
+
+#### Spoof, multi-vehicle
+
+No honest/spoofed choice here: every vehicle broadcasts, one of them is the
+attacker, and the results go to `out/` (see step 7).
+
+| Parameter | Flag | Default | What it means |
+|---|---|---|---|
+| Attack | `--attack` | `fake_object` | `fake_object`: inject a phantom object into the attacker's message. `remove_object`: erase a real one. `camera`: composite a fake vehicle into a shared camera image (mock mode). `none`: nobody attacks, a clean reference |
+| Duration (s) | `--duration` | 60 | How long the run lasts, in wall-clock seconds |
+| Rate per vehicle (Hz) | `--rate` | 1 | Messages each vehicle sends per second. With ~10 vehicles over 60 s that is ~600 messages |
+| Fake object: x (m) | `--fake-x` | 15 | Where the phantom is placed, in world coordinates. In the mock world the attacker starts at the origin and drives toward +x, so 15 is a car 15 m ahead of it |
+| Fake object: y (m) | `--fake-y` | 0 | Sideways position of the phantom (same frame as x) |
+| Fake object: class | `--fake-class` | `car` | What the phantom claims to be: `car`, `truck`, `pedestrian`, `bicycle` or `unknown` |
+| Remove object: x (m) | `--remove-x` | empty | With `remove_object`: the message's object nearest to this point is the one erased |
+| Remove object: y (m) | `--remove-y` | 0 | Sideways coordinate of that point |
+| Max vehicles (0 = all) | `--max-senders` | 0 | *carla only.* Cap on how many vehicles broadcast. 0 means every vehicle; the attacker is always included |
+
+With `remove_object`, leave **Remove object: x** empty and nothing matches, so
+nothing is erased: set it to the position of the object you want gone.
+
+#### Latest result
+
+The panel reads `comparison.json` of the selected scenario. The headline says
+whether the attack caused an unsafe manoeuvre and a collision (`YES` in red, `NO`
+in green); the line shows the `mode / map` it was run with and when. The table
+lists every metric: `honest_*` rows are the baseline and `spoofed_*` rows the
+attack, so a `spoofed_collision` of `True` next to `honest_collision` of `False`
+is the attack's effect.
+
 ### The Setup tab: check and install
+
+![The Setup tab](docs/img/panel_setup.png)
 
 The tab lists git, make, wget/unzip/curl, Docker, Docker Compose, the NVIDIA
 driver and Container Toolkit, free disk space, the graphical display, the CarlaAir
@@ -352,8 +471,8 @@ translate the values, and add the code to `ORDER` in `src/carla_spoofing/gui/i18
 
 ### Resize the sections
 
-The area below the simulator bar has three sections: the tabs, the latest result
-and the console. **Drag a divider** to give one section more room and the
+The window has three sections: the Tests/Setup area, the latest result and the
+console. **Drag a divider** to give one section more room and the
 neighbouring one less. When you resize the window the sections keep their
 proportions, and long texts re-wrap to the new width. The proportions and the
 window size are remembered between sessions; **Reset layout** goes back to the

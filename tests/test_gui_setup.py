@@ -78,10 +78,13 @@ def run_check(app, env, deep=False):
 
 
 @needs_display
-def test_setup_tab_is_the_last_tab_and_lists_every_check_as_pending(panel):
+def test_setup_has_its_own_tab_apart_from_the_tests_and_lists_every_check_as_pending(panel):
     app = panel
-    assert app.notebook.index(app.setup) == len(C.SCENARIOS)
+    assert app.notebook.index(app.tests_page) == 0
+    assert app.notebook.index(app.setup) == 1
     assert app.notebook.tab(app.setup, "text") == "Setup"
+    assert app.notebook.tab(app.tests_page, "text") == "Tests"
+    assert app.setup not in app.pages._pages
     assert len(app.setup.tree.get_children()) == len(H.QUICK) + len(H.DEEP)
     assert app.setup.tree.set("git", "st") == "·"
     app.notebook.select(app.setup)
@@ -278,7 +281,7 @@ def test_startup_opens_the_setup_tab_only_when_something_needs_installing(tmp_pa
     from carla_spoofing.gui.app import App
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     for env, expected in ((FakeEnv(), 0),
-                          (FakeEnv(files={"/tmp/.X11-unix"}), len(C.SCENARIOS))):
+                          (FakeEnv(files={"/tmp/.X11-unix"}), 1)):
         monkeypatch.setattr(setup_tab.H, "Env", lambda env=env: env)
         root = tk.Tk()
         try:

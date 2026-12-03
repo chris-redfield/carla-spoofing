@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Optional, Sequence, Tuple
 
 SECTIONS = 3
-DEFAULT_FRACTIONS: Tuple[float, ...] = (0.45, 0.34, 0.21)
+DEFAULT_FRACTIONS: Tuple[float, ...] = (0.54, 0.28, 0.18)
 MIN_PANE_PX = 110
 MIN_FRACTION, MAX_FRACTION = 0.05, 0.90
 DEFAULT_SIZE = (920, 1010)
